@@ -36,6 +36,27 @@ The API runs on Render (Docker), and the page runs on Vercel.
 Build and run the production image locally:
 `docker build -t secqa . && docker run --env-file .env -p 8080:8080 -e PORT=8080 secqa`
 
+## What is stored
+
+For the study, the API stores every question and what was shown, and when a person leaves the page and comes back. The tables are created when the API starts (`rag/api/usage_log.sql`).
+
+| Table | One row per | Main columns |
+|---|---|---|
+| `usage_questions` | question asked (answer or search mode) | `visitor_id`, `question`, `answer`, `cited_answer_ids`, `thread_ids`, `seconds`, `created_at` |
+| `usage_tab_events` | time the page was left or returned to | `visitor_id`, `request_id` (the result on screen), `event`, `how` (`tab` or `window`), `away_seconds` |
+
+`visitor_id` is a random ID kept in the browser: no name, no login. A different browser or cleared site data gets a new one. The page footer tells visitors what is stored.
+
+```sql
+-- One person's questions, with how often and how long they left the page while each was on screen
+SELECT q.created_at, q.mode, q.question,
+       count(e.id) AS times_left, coalesce(sum(e.away_seconds), 0) AS seconds_away
+FROM usage_questions q
+LEFT JOIN usage_tab_events e ON e.request_id = q.request_id AND e.event = 'returned'
+WHERE q.visitor_id = '...'
+GROUP BY q.id ORDER BY q.created_at;
+```
+
 ## Tests
 
 ```bash
@@ -50,6 +71,6 @@ RUN_DB_TESTS=1 .venv/bin/python -m pytest -m db          # checks against the re
 | `rag/retrieval/` | dense search (pgvector HNSW), BM25 for exact identifiers, hybrid routing, thread store |
 | `rag/context.py` | picks the best answers per thread and fits the token budget |
 | `rag/generation/` | prompt, LLM call, citation check, age note |
-| `rag/api/` | FastAPI: `/api/ask`, `/api/search`, `/api/health`, `/api/info`; serves the built frontend |
+| `rag/api/` | FastAPI: `/api/ask`, `/api/search`, `/api/events`, `/api/health`, `/api/info`; stores usage; serves the built frontend |
 | `frontend/` | React + Vite page |
 | `rag/eval/` | retrieval and answer evaluations; reports in `reports/` |

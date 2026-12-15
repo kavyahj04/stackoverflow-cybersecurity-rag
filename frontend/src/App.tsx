@@ -6,6 +6,7 @@ import Header from "./components/Header";
 import SearchResults from "./components/SearchResults";
 import Sidebar from "./components/Sidebar";
 import { addToHistory, clearHistory, loadHistory, type HistoryItem } from "./history";
+import { trackTabSwitches } from "./tabTracking";
 
 export type Mode = "answer" | "search";
 
@@ -35,6 +36,8 @@ export default function App() {
   const [history, setHistory] = useState<HistoryItem[]>(loadHistory);
   const [info, setInfo] = useState<Info | null>(null);
   const inFlight = useRef<AbortController | null>(null);
+  const shownRequestId = useRef<string | null>(null); // the result on screen, for the tab-switch record
+  shownRequestId.current = result?.data.request_id ?? null;
 
   const run = useCallback(async (item: HistoryItem, updateUrl = true) => {
     inFlight.current?.abort(); // a new question replaces one still running
@@ -75,7 +78,11 @@ export default function App() {
       }
     };
     window.addEventListener("popstate", onPop);
-    return () => window.removeEventListener("popstate", onPop);
+    const stopTracking = trackTabSwitches(() => shownRequestId.current);
+    return () => {
+      window.removeEventListener("popstate", onPop);
+      stopTracking();
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -130,6 +137,11 @@ export default function App() {
               CC BY-SA 4.0
             </a>
             .
+          </p>
+          <p>
+            For research, this site stores the questions asked, the answers shown and when the page is left and
+            returned to, under a random ID kept in this browser. No name or account is collected. Please don't
+            enter personal or confidential information.
           </p>
           {info && (
             <p className="muted">

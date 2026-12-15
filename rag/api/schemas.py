@@ -5,6 +5,7 @@ too-long questions), and to publish the interactive docs at /docs, so a
 researcher can also call the API from a script or notebook.
 """
 import re
+from typing import Literal
 
 from pydantic import BaseModel, Field, field_validator
 
@@ -25,8 +26,14 @@ def _clean_question(text: str) -> str:
 
 # --- requests -------------------------------------------------------------------------------------
 
+# A random id the page keeps in the browser, so one person's questions can be read together.
+# Optional: scripts calling the API don't have one.
+VisitorId = Field(default=None, pattern=r"^[A-Za-z0-9_-]{8,64}$", examples=["3f2b8c1e-6d1a-4c0e-9a57-2f1c0b7e9d44"])
+
+
 class AskRequest(BaseModel):
     question: str = Field(examples=["How do I prevent SQL injection in PHP?"])
+    visitor_id: str | None = VisitorId
 
     @field_validator("question")
     @classmethod
@@ -36,11 +43,21 @@ class AskRequest(BaseModel):
 
 class SearchRequest(BaseModel):
     query: str = Field(examples=["CVE-2017-7494"])
+    visitor_id: str | None = VisitorId
 
     @field_validator("query")
     @classmethod
     def check(cls, value: str) -> str:
         return _clean_question(value)
+
+
+class TabEventRequest(BaseModel):
+    """The person left the page (another tab or window in front) or came back."""
+    visitor_id: str = Field(pattern=r"^[A-Za-z0-9_-]{8,64}$")
+    request_id: str | None = Field(default=None, pattern=r"^[a-f0-9]{12}$")  # the result on screen, if any
+    event: Literal["left", "returned"]
+    how: Literal["tab", "window"]
+    away_seconds: float | None = Field(default=None, ge=0, le=86_400)        # on "returned"
 
 
 # --- answer ---------------------------------------------------------------------------------------
@@ -79,6 +96,7 @@ class UsageOut(BaseModel):
 
 
 class AnswerOut(BaseModel):
+    request_id: str | None = None   # also in our log and the stored record
     question: str
     found: bool                     # False: nothing relevant in the data, the LLM was not called
     text: str                       # the answer, with [n] citations
@@ -96,9 +114,10 @@ def source_out(s: Source) -> SourceOut:
                      accepted=s.is_accepted, year=s.year, text=s.body)
 
 
-def answer_out(a: Answer) -> AnswerOut:
+def answer_out(a: Answer, request_id: str | None = None) -> AnswerOut:
     r = a.retrieval
     return AnswerOut(
+        request_id=request_id,
         question=a.question,
         found=a.found,
         text=a.text,
@@ -131,6 +150,7 @@ class ThreadOut(BaseModel):
 
 
 class SearchOut(BaseModel):
+    request_id: str | None = None
     query: str
     threads: list[ThreadOut]
 

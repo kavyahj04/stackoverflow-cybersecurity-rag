@@ -17,6 +17,22 @@ STORE = FakeStore({1: thread(1, [answer(11, score=5, accepted=True, year=2024), 
                    2: thread(2, [answer(21, year=2024)])})
 
 
+class FakeUsageLog:
+    """Remembers what would have been written to the usage tables."""
+
+    def __init__(self):
+        self.rows = []
+
+    def answer(self, request_id, visitor_id, answer):
+        self.rows.append(("answer", request_id, visitor_id, answer.question, answer.text))
+
+    def search(self, request_id, visitor_id, query, hits, seconds):
+        self.rows.append(("search", request_id, visitor_id, query, [h.question_id for h in hits]))
+
+    def tab_event(self, visitor_id, request_id, event, how, away_seconds):
+        self.rows.append(("tab", visitor_id, request_id, event, how, away_seconds))
+
+
 class FakeServices:
     threads = 2
 
@@ -24,6 +40,7 @@ class FakeServices:
         self.hits = hits or [Hit(1, 0.30, "dense"), Hit(2, 0.40, "dense")]
         self.llm = llm or FakeLLM("Use prepared statements [1]. Old answers suggested escaping [2][9].")
         self.borrowed = False   # is a database connection out right now
+        self.usage_log = FakeUsageLog()
 
     @contextmanager
     def pipeline(self):
@@ -157,3 +174,52 @@ def test_cors_allows_only_the_listed_frontend(monkeypatch):
         other = client.get("/api/info", headers={"Origin": "https://evil.example"})
     assert ok.headers["access-control-allow-origin"] == "https://secqa.vercel.app"
     assert "access-control-allow-origin" not in other.headers
+
+
+VISITOR = "3f2b8c1e-6d1a-4c0e-9a57-2f1c0b7e9d44"
+
+
+def test_question_and_answer_are_stored_with_the_visitor():
+    services = FakeServices()
+    with client_for(services) as client:
+        response = client.post("/api/ask", json={"question": "SQL injection?", "visitor_id": VISITOR})
+        found = client.post("/api/search", json={"query": "CVE-2017-7494", "visitor_id": VISITOR}).json()
+    body = response.json()
+    assert body["request_id"] == response.headers["X-Request-ID"]   # the page and the stored row share one id
+    assert services.usage_log.rows == [
+        ("answer", body["request_id"], VISITOR, "SQL injection?", body["text"]),
+        ("search", found["request_id"], VISITOR, "CVE-2017-7494", [1, 2]),
+    ]
+
+
+def test_scripts_without_a_visitor_id_still_work_and_bad_ids_are_rejected():
+    services = FakeServices()
+    with client_for(services) as client:
+        assert client.post("/api/ask", json={"question": "SQL injection?"}).status_code == 200
+        bad = client.post("/api/ask", json={"question": "SQL injection?", "visitor_id": "x'; DROP TABLE--"})
+    assert services.usage_log.rows[0][2] is None and bad.status_code == 422 and len(services.usage_log.rows) == 1
+
+
+def test_failed_storage_never_breaks_an_answer():
+    services = FakeServices()
+
+    def down(*args):
+        raise psycopg.OperationalError("connection refused")
+    services.usage_log.answer = down
+    with client_for(services) as client:
+        response = client.post("/api/ask", json={"question": "SQL injection?", "visitor_id": VISITOR})
+    assert response.status_code == 200 and response.json()["found"]
+
+
+def test_tab_switches_are_stored():
+    services = FakeServices()
+    with client_for(services) as client:
+        left = client.post("/api/events", json={"visitor_id": VISITOR, "request_id": "0123456789ab",
+                                                "event": "left", "how": "tab"})
+        back = client.post("/api/events", json={"visitor_id": VISITOR, "request_id": "0123456789ab",
+                                                "event": "returned", "how": "tab", "away_seconds": 42.5})
+        bad = [client.post("/api/events", json=dict({"visitor_id": VISITOR, "event": "left", "how": "tab"}, **change))
+               for change in ({"event": "closed"}, {"away_seconds": -1}, {"visitor_id": "short"})]
+    assert left.status_code == back.status_code == 204 and [r.status_code for r in bad] == [422] * 3
+    assert services.usage_log.rows == [("tab", VISITOR, "0123456789ab", "left", "tab", None),
+                                       ("tab", VISITOR, "0123456789ab", "returned", "tab", 42.5)]

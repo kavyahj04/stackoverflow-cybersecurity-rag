@@ -1,4 +1,5 @@
 // Types mirror rag/api/schemas.py. Every call goes through post()/get() so errors look the same everywhere.
+import { VISITOR_ID } from "./visitor";
 
 export interface Source {
   n: number;
@@ -14,6 +15,7 @@ export interface Source {
 }
 
 export interface AnswerResult {
+  request_id: string | null;
   question: string;
   found: boolean;
   text: string;
@@ -51,6 +53,7 @@ export interface Thread {
 }
 
 export interface SearchResult {
+  request_id: string | null;
   query: string;
   threads: Thread[];
 }
@@ -100,9 +103,28 @@ function post<T>(path: string, data: unknown, signal?: AbortSignal): Promise<T> 
 }
 
 export const ask = (question: string, signal?: AbortSignal) =>
-  post<AnswerResult>("/api/ask", { question }, signal);
+  post<AnswerResult>("/api/ask", { question, visitor_id: VISITOR_ID }, signal);
 
 export const search = (query: string, signal?: AbortSignal) =>
-  post<SearchResult>("/api/search", { query }, signal);
+  post<SearchResult>("/api/search", { query, visitor_id: VISITOR_ID }, signal);
 
 export const getInfo = () => request<Info>("/api/info");
+
+export interface TabEvent {
+  request_id: string | null;
+  event: "left" | "returned";
+  how: "tab" | "window";
+  away_seconds?: number;
+}
+
+/** Fire and forget. keepalive lets the request finish even if the page is hidden or being closed. */
+export function sendTabEvent(event: TabEvent): void {
+  fetch(API_URL + "/api/events", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ ...event, visitor_id: VISITOR_ID }),
+    keepalive: true,
+  }).catch(() => {
+    /* tracking must never show an error to the person */
+  });
+}
