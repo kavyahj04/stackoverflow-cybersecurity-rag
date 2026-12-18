@@ -52,12 +52,20 @@ class SearchRequest(BaseModel):
 
 
 class TabEventRequest(BaseModel):
-    """The person left the page (another tab or window in front) or came back."""
+    """The person left the page (another tab or window in front), came back, or closed it."""
     visitor_id: str = Field(pattern=r"^[A-Za-z0-9_-]{8,64}$")
     request_id: str | None = Field(default=None, pattern=r"^[a-f0-9]{12}$")  # the result on screen, if any
-    event: Literal["left", "returned"]
+    event: Literal["left", "returned", "closed"]
     how: Literal["tab", "window"]
     away_seconds: float | None = Field(default=None, ge=0, le=86_400)        # on "returned"
+
+
+class SectionViewRequest(BaseModel):
+    """The person spent this long on one part of the page before moving to another."""
+    visitor_id: str = Field(pattern=r"^[A-Za-z0-9_-]{8,64}$")
+    request_id: str | None = Field(default=None, pattern=r"^[a-f0-9]{12}$")
+    section: Literal["ask", "answer", "sources", "details", "results", "footer"]
+    seconds: float = Field(ge=0, le=86_400)
 
 
 # --- answer ---------------------------------------------------------------------------------------

@@ -8,7 +8,7 @@ interface Props {
 export default function SearchResults({ result, onAsk }: Props) {
   const relevant = result.threads.filter((t) => t.relevant).length;
   return (
-    <section className="post">
+    <section className="post" data-section="results">
       <div className="results-header">
         <h2 className="post-title">
           {result.threads.length} threads for “{result.query}”

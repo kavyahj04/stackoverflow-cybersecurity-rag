@@ -34,7 +34,7 @@ export default function AskBox(p: Props) {
   };
 
   return (
-    <section className="ask">
+    <section className="ask" data-section="ask">
       <h1>{p.mode === "answer" ? "Ask a security question" : "Search security discussions"}</h1>
       <p className="muted">
         {p.mode === "answer"

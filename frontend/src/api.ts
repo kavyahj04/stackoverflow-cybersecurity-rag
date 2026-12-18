@@ -112,19 +112,29 @@ export const getInfo = () => request<Info>("/api/info");
 
 export interface TabEvent {
   request_id: string | null;
-  event: "left" | "returned";
+  event: "left" | "returned" | "closed";
   how: "tab" | "window";
   away_seconds?: number;
 }
 
+export interface SectionView {
+  request_id: string | null;
+  section: string;
+  seconds: number;
+}
+
 /** Fire and forget. keepalive lets the request finish even if the page is hidden or being closed. */
-export function sendTabEvent(event: TabEvent): void {
-  fetch(API_URL + "/api/events", {
+function track(path: string, data: object): void {
+  fetch(API_URL + path, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ ...event, visitor_id: VISITOR_ID }),
+    body: JSON.stringify({ ...data, visitor_id: VISITOR_ID }),
     keepalive: true,
   }).catch(() => {
     /* tracking must never show an error to the person */
   });
 }
+
+export const sendTabEvent = (event: TabEvent) => track("/api/events", event);
+
+export const sendSectionView = (view: SectionView) => track("/api/sections", view);

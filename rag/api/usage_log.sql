@@ -1,4 +1,5 @@
--- What people ask and what they were shown, plus when they leave the page and come back.
+-- What people ask and what they were shown, when they leave the page, come back or close it,
+-- and how long they look at each part of the page.
 -- The API runs this file each time it starts (safe to run again), then only ever INSERTs.
 
 CREATE TABLE IF NOT EXISTS usage_questions (
@@ -26,11 +27,27 @@ CREATE TABLE IF NOT EXISTS usage_tab_events (
     created_at   TIMESTAMPTZ NOT NULL DEFAULT now(),
     visitor_id   TEXT NOT NULL,
     request_id   TEXT,                         -- the question on screen at that moment, if any
-    event        TEXT NOT NULL CHECK (event IN ('left', 'returned')),
+    event        TEXT NOT NULL CHECK (event IN ('left', 'returned', 'closed')),  -- closed: tab closed or reloaded
     how          TEXT NOT NULL CHECK (how IN ('tab', 'window')),  -- tab hidden, or another window in front
     away_seconds REAL                          -- on 'returned': how long they were gone
 );
 
+-- The first version of this table did not allow 'closed'. Replace its rule (does nothing new on later starts).
+ALTER TABLE usage_tab_events DROP CONSTRAINT IF EXISTS usage_tab_events_event_check;
+ALTER TABLE usage_tab_events ADD CONSTRAINT usage_tab_events_event_check
+    CHECK (event IN ('left', 'returned', 'closed'));
+
+CREATE TABLE IF NOT EXISTS usage_section_views (
+    id           BIGSERIAL PRIMARY KEY,
+    created_at   TIMESTAMPTZ NOT NULL DEFAULT now(),   -- when they moved on from the section
+    visitor_id   TEXT NOT NULL,
+    request_id   TEXT,                         -- the result on screen, if any
+    section      TEXT NOT NULL,                -- ask, answer, sources, details, results, footer
+    seconds      REAL NOT NULL                 -- how long it was the part being read, page in front
+);
+
+CREATE INDEX IF NOT EXISTS usage_section_views_visitor_idx ON usage_section_views (visitor_id, created_at);
+CREATE INDEX IF NOT EXISTS usage_section_views_request_idx ON usage_section_views (request_id);
 CREATE INDEX IF NOT EXISTS usage_questions_visitor_idx ON usage_questions (visitor_id, created_at);
 CREATE INDEX IF NOT EXISTS usage_questions_request_idx ON usage_questions (request_id);
 CREATE INDEX IF NOT EXISTS usage_tab_events_visitor_idx ON usage_tab_events (visitor_id, created_at);
@@ -39,3 +56,4 @@ CREATE INDEX IF NOT EXISTS usage_tab_events_visitor_idx ON usage_tab_events (vis
 -- policy closes that door; the API's own database user (the table owner) is not affected.
 ALTER TABLE usage_questions ENABLE ROW LEVEL SECURITY;
 ALTER TABLE usage_tab_events ENABLE ROW LEVEL SECURITY;
+ALTER TABLE usage_section_views ENABLE ROW LEVEL SECURITY;

@@ -6,6 +6,7 @@ import Header from "./components/Header";
 import SearchResults from "./components/SearchResults";
 import Sidebar from "./components/Sidebar";
 import { addToHistory, clearHistory, loadHistory, type HistoryItem } from "./history";
+import { trackSections } from "./sectionTracking";
 import { trackTabSwitches } from "./tabTracking";
 
 export type Mode = "answer" | "search";
@@ -78,10 +79,12 @@ export default function App() {
       }
     };
     window.addEventListener("popstate", onPop);
-    const stopTracking = trackTabSwitches(() => shownRequestId.current);
+    const stopTabs = trackTabSwitches(() => shownRequestId.current);
+    const stopSections = trackSections(() => shownRequestId.current);
     return () => {
       window.removeEventListener("popstate", onPop);
-      stopTracking();
+      stopTabs();
+      stopSections();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -125,7 +128,7 @@ export default function App() {
           )}
         </main>
       </div>
-      <footer className="footer">
+      <footer className="footer" data-section="footer">
         <div className="footer-inner">
           <p>
             Answers are written by a language model from{" "}
@@ -139,8 +142,8 @@ export default function App() {
             .
           </p>
           <p>
-            For research, this site stores the questions asked, the answers shown and when the page is left and
-            returned to, under a random ID kept in this browser. No name or account is collected. Please don't
+            For research, this site stores the questions asked, the answers shown, how long each part of the page
+            is viewed and when the page is left, returned to or closed, under a random ID kept in this browser. No name or account is collected. Please don't
             enter personal or confidential information.
           </p>
           {info && (

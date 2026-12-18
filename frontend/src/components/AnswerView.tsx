@@ -38,7 +38,7 @@ export default function AnswerView({ answer: a }: { answer: AnswerResult }) {
   if (!a.found) {
     return (
       <section className="post">
-        <h2 className="post-title">{a.question}</h2>
+        <h2 className="post-title" data-section="answer">{a.question}</h2>
         <div className="notice">
           <strong>No relevant discussions found</strong>
           <p>{a.text}</p>
@@ -67,7 +67,7 @@ export default function AnswerView({ answer: a }: { answer: AnswerResult }) {
 
   return (
     <section className="post">
-      <h2 className="post-title">{a.question}</h2>
+      <h2 className="post-title" data-section="answer">{a.question}</h2>
 
       <div className="post-text">
         <Markdown components={{ a: citation }}>{linkCitations(a.text)}</Markdown>
@@ -96,7 +96,7 @@ export default function AnswerView({ answer: a }: { answer: AnswerResult }) {
         {copied === "blocked" && <span className="small text-danger">The browser blocked the clipboard.</span>}
       </div>
 
-      <h2 className="section-title">
+      <h2 className="section-title" data-section="sources">
         {a.sources.length} {a.sources.length === 1 ? "Source" : "Sources"}
         <span className="muted small"> cited in the answer</span>
       </h2>
@@ -117,7 +117,7 @@ function Details({ answer: a }: { answer: AnswerResult }) {
   const u = a.usage;
   const uncited = a.context_sources.filter((s) => !a.sources.some((c) => c.n === s.n));
   return (
-    <details className="details">
+    <details className="details" data-section="details">
       <summary>How this answer was made</summary>
       <dl>
         <dt>Search</dt>

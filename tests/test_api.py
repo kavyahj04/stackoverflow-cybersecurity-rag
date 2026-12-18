@@ -32,6 +32,9 @@ class FakeUsageLog:
     def tab_event(self, visitor_id, request_id, event, how, away_seconds):
         self.rows.append(("tab", visitor_id, request_id, event, how, away_seconds))
 
+    def section_view(self, visitor_id, request_id, section, seconds):
+        self.rows.append(("section", visitor_id, request_id, section, seconds))
+
 
 class FakeServices:
     threads = 2
@@ -219,7 +222,19 @@ def test_tab_switches_are_stored():
         back = client.post("/api/events", json={"visitor_id": VISITOR, "request_id": "0123456789ab",
                                                 "event": "returned", "how": "tab", "away_seconds": 42.5})
         bad = [client.post("/api/events", json=dict({"visitor_id": VISITOR, "event": "left", "how": "tab"}, **change))
-               for change in ({"event": "closed"}, {"away_seconds": -1}, {"visitor_id": "short"})]
+               for change in ({"event": "exploded"}, {"away_seconds": -1}, {"visitor_id": "short"})]
     assert left.status_code == back.status_code == 204 and [r.status_code for r in bad] == [422] * 3
     assert services.usage_log.rows == [("tab", VISITOR, "0123456789ab", "left", "tab", None),
                                        ("tab", VISITOR, "0123456789ab", "returned", "tab", 42.5)]
+
+
+def test_closing_the_page_and_time_per_section_are_stored():
+    services = FakeServices()
+    with client_for(services) as client:
+        closed = client.post("/api/events", json={"visitor_id": VISITOR, "event": "closed", "how": "tab"})
+        viewed = client.post("/api/sections", json={"visitor_id": VISITOR, "request_id": "0123456789ab",
+                                                    "section": "sources", "seconds": 12.4})
+        bad = client.post("/api/sections", json={"visitor_id": VISITOR, "section": "<script>", "seconds": 1})
+    assert closed.status_code == viewed.status_code == 204 and bad.status_code == 422
+    assert services.usage_log.rows == [("tab", VISITOR, None, "closed", "tab", None),
+                                       ("section", VISITOR, "0123456789ab", "sources", 12.4)]

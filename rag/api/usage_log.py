@@ -16,7 +16,7 @@ class UsageLog:
         self.pool = pool
 
     def ensure_tables(self) -> None:
-        """Create the two tables if they are not there yet. Called once when the API starts."""
+        """Create the tables if they are not there yet. Called once when the API starts."""
         with self.pool.connection() as conn:
             conn.execute(Path(__file__).with_name("usage_log.sql").read_text())
 
@@ -39,6 +39,12 @@ class UsageLog:
             conn.execute(
                 "INSERT INTO usage_tab_events (visitor_id, request_id, event, how, away_seconds) "
                 "VALUES (%s, %s, %s, %s, %s)", (visitor_id, request_id, event, how, away_seconds))
+
+    def section_view(self, visitor_id: str, request_id: str | None, section: str, seconds: float) -> None:
+        with self.pool.connection() as conn:
+            conn.execute(
+                "INSERT INTO usage_section_views (visitor_id, request_id, section, seconds) "
+                "VALUES (%s, %s, %s, %s)", (visitor_id, request_id, section, seconds))
 
     def _question(self, request_id, visitor_id, mode, question, found, answer, cited, context, threads,
                   exact_match, best_distance, model, prompt_tokens, completion_tokens, seconds) -> None:

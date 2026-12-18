@@ -1,6 +1,7 @@
-// Tells the server when the person leaves the page and when they come back.
+// Tells the server when the person leaves the page, when they come back, and when they close it.
 //   "tab":    the page is hidden (another tab, or the browser is minimised)
 //   "window": the page is still visible but another window or app has the keyboard
+// Closing (or reloading) the tab sends "closed" at once: the page is gone before any wait could end.
 import { sendTabEvent } from "./api";
 
 const SETTLE_MS = 200; // switching tabs fires "blur" just before "hidden"; wait to see which it is
@@ -40,13 +41,23 @@ export function trackTabSwitches(currentRequestId: () => string | null): () => v
     }
   };
 
+  const closed = () => {
+    window.clearTimeout(timer);
+    sendTabEvent({ request_id: currentRequestId(), event: "closed", how: "tab" });
+    // If the browser keeps the page and shows it again (Back button), start fresh
+    leftAt = null;
+    reported = null;
+  };
+
   document.addEventListener("visibilitychange", check);
   window.addEventListener("blur", check);
   window.addEventListener("focus", check);
+  window.addEventListener("pagehide", closed);
   return () => {
     window.clearTimeout(timer);
     document.removeEventListener("visibilitychange", check);
     window.removeEventListener("blur", check);
     window.removeEventListener("focus", check);
+    window.removeEventListener("pagehide", closed);
   };
 }
