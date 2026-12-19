@@ -5,6 +5,7 @@ too-long questions), and to publish the interactive docs at /docs, so a
 researcher can also call the API from a script or notebook.
 """
 import re
+from datetime import datetime
 from typing import Literal
 
 from pydantic import BaseModel, Field, field_validator
@@ -66,6 +67,16 @@ class SectionViewRequest(BaseModel):
     request_id: str | None = Field(default=None, pattern=r"^[a-f0-9]{12}$")
     section: Literal["ask", "answer", "sources", "details", "results", "footer"]
     seconds: float = Field(ge=0, le=86_400)
+
+
+class ActionRequest(BaseModel):
+    """One thing the person did on the page: a click, a copy, a paste, a shortcut, ..."""
+    visitor_id: str = Field(pattern=r"^[A-Za-z0-9_-]{8,64}$")
+    request_id: str | None = Field(default=None, pattern=r"^[a-f0-9]{12}$")
+    action: Literal["page_open", "click", "copy", "cut", "paste", "typed", "right_click", "shortcut",
+                    "window_resize", "print"]
+    detail: str | None = Field(default=None, max_length=300)
+    client_time: datetime | None = None     # when it happened, by the browser's clock
 
 
 # --- answer ---------------------------------------------------------------------------------------

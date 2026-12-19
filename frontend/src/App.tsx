@@ -5,6 +5,7 @@ import AskBox from "./components/AskBox";
 import Header from "./components/Header";
 import SearchResults from "./components/SearchResults";
 import Sidebar from "./components/Sidebar";
+import { trackActions } from "./actionTracking";
 import { addToHistory, clearHistory, loadHistory, type HistoryItem } from "./history";
 import { trackSections } from "./sectionTracking";
 import { trackTabSwitches } from "./tabTracking";
@@ -81,10 +82,12 @@ export default function App() {
     window.addEventListener("popstate", onPop);
     const stopTabs = trackTabSwitches(() => shownRequestId.current);
     const stopSections = trackSections(() => shownRequestId.current);
+    const stopActions = trackActions(() => shownRequestId.current);
     return () => {
       window.removeEventListener("popstate", onPop);
       stopTabs();
       stopSections();
+      stopActions();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -142,8 +145,9 @@ export default function App() {
             .
           </p>
           <p>
-            For research, this site stores the questions asked, the answers shown, how long each part of the page
-            is viewed and when the page is left, returned to or closed, under a random ID kept in this browser. No name or account is collected. Please don't
+            For research, this site records how it is used: the questions asked, the answers shown, clicks,
+            copying, pasting and typing activity, how long each part of the page is viewed, and when the page is
+            left, returned to or closed. This is stored under a random ID kept in this browser. No name or account is collected. Please don't
             enter personal or confidential information.
           </p>
           {info && (

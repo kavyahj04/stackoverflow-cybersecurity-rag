@@ -35,6 +35,9 @@ class FakeUsageLog:
     def section_view(self, visitor_id, request_id, section, seconds):
         self.rows.append(("section", visitor_id, request_id, section, seconds))
 
+    def action(self, visitor_id, request_id, action, detail, client_time):
+        self.rows.append(("action", visitor_id, request_id, action, detail, client_time and client_time.isoformat()))
+
 
 class FakeServices:
     threads = 2
@@ -238,3 +241,16 @@ def test_closing_the_page_and_time_per_section_are_stored():
     assert closed.status_code == viewed.status_code == 204 and bad.status_code == 422
     assert services.usage_log.rows == [("tab", VISITOR, None, "closed", "tab", None),
                                        ("section", VISITOR, "0123456789ab", "sources", 12.4)]
+
+
+def test_actions_on_the_page_are_stored():
+    services = FakeServices()
+    with client_for(services) as client:
+        ok = client.post("/api/actions", json={"visitor_id": VISITOR, "request_id": "0123456789ab", "action": "copy",
+                                               "detail": "120 chars: Use prepared statements",
+                                               "client_time": "2026-12-18T10:00:00.250Z"})
+        bad = [client.post("/api/actions", json=dict({"visitor_id": VISITOR, "action": "click"}, **change))
+               for change in ({"action": "hack"}, {"detail": "x" * 301}, {"client_time": "yesterday"})]
+    assert ok.status_code == 204 and [r.status_code for r in bad] == [422] * 3
+    assert services.usage_log.rows == [("action", VISITOR, "0123456789ab", "copy", "120 chars: Use prepared statements",
+                                        "2026-12-18T10:00:00.250000+00:00")]

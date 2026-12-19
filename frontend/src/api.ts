@@ -138,3 +138,14 @@ function track(path: string, data: object): void {
 export const sendTabEvent = (event: TabEvent) => track("/api/events", event);
 
 export const sendSectionView = (view: SectionView) => track("/api/sections", view);
+
+export interface Action {
+  request_id: string | null;
+  action: "page_open" | "click" | "copy" | "cut" | "paste" | "typed" | "right_click" | "shortcut"
+    | "window_resize" | "print";
+  detail?: string;
+}
+
+/** client_time is the person's own clock, so the moment is right even if the request arrives late. */
+export const sendAction = (action: Action) =>
+  track("/api/actions", { ...action, detail: action.detail?.slice(0, 300), client_time: new Date().toISOString() });

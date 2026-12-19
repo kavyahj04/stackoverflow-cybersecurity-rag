@@ -38,15 +38,18 @@ Build and run the production image locally:
 
 ## What is stored
 
-For the study, the API stores every question and what was shown, how long each part of the page is viewed, and when a person leaves the page, comes back or closes it. The tables are created when the API starts (`rag/api/usage_log.sql`).
+For the study, the API stores every question and what was shown, what is clicked, copied, pasted and typed, how long each part of the page is viewed, and when a person leaves the page, comes back or closes it. The tables are created when the API starts (`rag/api/usage_log.sql`).
 
 | Table | One row per | Main columns |
 |---|---|---|
 | `usage_questions` | question asked (answer or search mode) | `visitor_id`, `question`, `answer`, `cited_answer_ids`, `thread_ids`, `seconds`, `created_at` |
 | `usage_tab_events` | time the page was left, returned to or closed | `visitor_id`, `request_id` (the result on screen), `event` (`left`, `returned`, `closed`), `how` (`tab` or `window`), `away_seconds` |
+| `usage_actions` | click, copy, cut, paste, typing burst, right-click, browser shortcut (developer tools, find, print, ...), window resize, print, page open | `visitor_id`, `request_id`, `action`, `detail`, `client_time` (the person's clock), `created_at` (server) |
 | `usage_section_views` | stretch of time spent on one part of the page | `visitor_id`, `request_id`, `section` (`ask`, `answer`, `sources`, `details`, `results`, `footer`), `seconds` |
 
 `visitor_id` is a random ID kept in the browser: no name, no login. A different browser or cleared site data gets a new one. The page footer tells visitors what is stored.
+
+A web page cannot see what happens in other tabs or apps, or inside the browser's developer tools. Those show up only as leaving the page (`usage_tab_events`), a developer-tools shortcut, or a window resize.
 
 ```sql
 -- One person's questions, with how often and how long they left the page while each was on screen
@@ -72,6 +75,6 @@ RUN_DB_TESTS=1 .venv/bin/python -m pytest -m db          # checks against the re
 | `rag/retrieval/` | dense search (pgvector HNSW), BM25 for exact identifiers, hybrid routing, thread store |
 | `rag/context.py` | picks the best answers per thread and fits the token budget |
 | `rag/generation/` | prompt, LLM call, citation check, age note |
-| `rag/api/` | FastAPI: `/api/ask`, `/api/search`, `/api/events`, `/api/sections`, `/api/health`, `/api/info`; stores usage; serves the built frontend |
+| `rag/api/` | FastAPI: `/api/ask`, `/api/search`, `/api/events`, `/api/sections`, `/api/actions`, `/api/health`, `/api/info`; stores usage; serves the built frontend |
 | `frontend/` | React + Vite page |
 | `rag/eval/` | retrieval and answer evaluations; reports in `reports/` |

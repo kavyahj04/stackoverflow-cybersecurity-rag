@@ -46,6 +46,13 @@ class UsageLog:
                 "INSERT INTO usage_section_views (visitor_id, request_id, section, seconds) "
                 "VALUES (%s, %s, %s, %s)", (visitor_id, request_id, section, seconds))
 
+    def action(self, visitor_id: str, request_id: str | None, action: str, detail: str | None,
+               client_time) -> None:
+        with self.pool.connection() as conn:
+            conn.execute(
+                "INSERT INTO usage_actions (visitor_id, request_id, action, detail, client_time) "
+                "VALUES (%s, %s, %s, %s, %s)", (visitor_id, request_id, action, detail, client_time))
+
     def _question(self, request_id, visitor_id, mode, question, found, answer, cited, context, threads,
                   exact_match, best_distance, model, prompt_tokens, completion_tokens, seconds) -> None:
         as_json = lambda ids: None if ids is None else Jsonb(list(ids))

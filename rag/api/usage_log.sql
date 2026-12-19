@@ -1,5 +1,5 @@
 -- What people ask and what they were shown, when they leave the page, come back or close it,
--- and how long they look at each part of the page.
+-- how long they look at each part of the page, and what they click, copy, paste and type.
 -- The API runs this file each time it starts (safe to run again), then only ever INSERTs.
 
 CREATE TABLE IF NOT EXISTS usage_questions (
@@ -46,6 +46,19 @@ CREATE TABLE IF NOT EXISTS usage_section_views (
     seconds      REAL NOT NULL                 -- how long it was the part being read, page in front
 );
 
+CREATE TABLE IF NOT EXISTS usage_actions (
+    id           BIGSERIAL PRIMARY KEY,
+    created_at   TIMESTAMPTZ NOT NULL DEFAULT now(),   -- when the server received it
+    client_time  TIMESTAMPTZ,                  -- when it happened, by the person's own clock
+    visitor_id   TEXT NOT NULL,
+    request_id   TEXT,                         -- the result on screen, if any
+    action       TEXT NOT NULL,                -- page_open, click, copy, cut, paste, typed, right_click,
+                                               -- shortcut, window_resize, print
+    detail       TEXT                          -- what was clicked, how much was copied, which shortcut, ...
+);
+
+CREATE INDEX IF NOT EXISTS usage_actions_visitor_idx ON usage_actions (visitor_id, created_at);
+CREATE INDEX IF NOT EXISTS usage_actions_request_idx ON usage_actions (request_id);
 CREATE INDEX IF NOT EXISTS usage_section_views_visitor_idx ON usage_section_views (visitor_id, created_at);
 CREATE INDEX IF NOT EXISTS usage_section_views_request_idx ON usage_section_views (request_id);
 CREATE INDEX IF NOT EXISTS usage_questions_visitor_idx ON usage_questions (visitor_id, created_at);
@@ -57,3 +70,4 @@ CREATE INDEX IF NOT EXISTS usage_tab_events_visitor_idx ON usage_tab_events (vis
 ALTER TABLE usage_questions ENABLE ROW LEVEL SECURITY;
 ALTER TABLE usage_tab_events ENABLE ROW LEVEL SECURITY;
 ALTER TABLE usage_section_views ENABLE ROW LEVEL SECURITY;
+ALTER TABLE usage_actions ENABLE ROW LEVEL SECURITY;

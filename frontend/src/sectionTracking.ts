@@ -1,22 +1,34 @@
 // Tells the server how long the person spent on each part of the page: the question box, the answer,
 // the sources, the "how this answer was made" panel, the search results, the footer.
 //
-// Parts are marked in the components with data-section="...". The part being read is the last marker
-// that has scrolled above a line 40% down the window. Time only counts while the page is in front.
+// Parts are marked in the components with data-section="...". A part runs from its marker down to the
+// next marker. The part being read is the one filling the most of the window. The question box is the
+// exception: once a quarter of the window shows a result, the result counts, so an answer that appears
+// under the box is "answer" even before any scrolling (typing in the box is recorded as its own action).
+// Time only counts while the page is in front.
 import { sendSectionView } from "./api";
 
-const READING_LINE = 0.4;
+const RESULT_SHARE = 0.25; // this much of the window showing a result outweighs the question box
 const MIN_SECONDS = 1; // scrolling past a part is not reading it
 const CHECK_MS = 500;
 
 function sectionOnScreen(): string | null {
   if (document.hidden || !document.hasFocus()) return null;
-  const line = window.innerHeight * READING_LINE;
-  let current: string | null = null;
-  for (const el of document.querySelectorAll<HTMLElement>("[data-section]")) {
-    if (el.getBoundingClientRect().top <= line) current = el.dataset.section ?? null;
-  }
-  return current;
+  const marks = Array.from(document.querySelectorAll<HTMLElement>("[data-section]"));
+  const tops = marks.map((el) => el.getBoundingClientRect().top);
+  const pageBottom = document.documentElement.getBoundingClientRect().bottom;
+  let best: string | null = null;          // fills the most of the window
+  let bestResult: string | null = null;    // the same, leaving out the question box
+  let most = 0;
+  let mostResult = 0;
+  marks.forEach((el, i) => {
+    const name = el.dataset.section ?? null;
+    const bottom = i + 1 < marks.length ? tops[i + 1] : pageBottom;
+    const onScreen = Math.min(bottom, window.innerHeight) - Math.max(tops[i], 0); // pixels of it in the window
+    if (onScreen > most) [most, best] = [onScreen, name];
+    if (name !== "ask" && onScreen > mostResult) [mostResult, bestResult] = [onScreen, name];
+  });
+  return mostResult >= window.innerHeight * RESULT_SHARE ? bestResult : best;
 }
 
 /** Start watching. currentRequestId says which result is on screen. Returns a function that stops it. */
