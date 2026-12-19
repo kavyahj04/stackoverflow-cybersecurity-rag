@@ -2,6 +2,8 @@
 
 This document is for the new owner of the project. It lists every part of the system, where it runs, and what to do to take it over. No passwords or keys are written here.
 
+For how the system works and why each design decision was made, see `PROJECT.md`.
+
 ## What the project is
 
 A website that answers security questions from 57,141 Security Stack Exchange threads, with a citation for every claim. It also records how visitors use it, for research.
@@ -14,7 +16,7 @@ A website that answers security questions from 57,141 Security Stack Exchange th
 
 | Part | Service | Owner today | What the new owner does |
 |---|---|---|---|
-| Code | GitHub | Kavya | Accept the repository transfer (an email from GitHub; valid for one day) |
+| Code | GitHub | Kavya | Make your own copy of the repository (steps below). Kavya keeps the original |
 | Web page | Vercel | Kavya | Create the project in your own Vercel account (steps below) |
 | API server | Render | Kavya | Create the service in your own Render account (steps below) |
 | Database | Supabase | The lab | Nothing to transfer. Change the database password, since Kavya knows it |
@@ -22,10 +24,17 @@ A website that answers security questions from 57,141 Security Stack Exchange th
 
 The website and the API can be rebuilt from the code in about 30 minutes. Nothing is lost by creating them fresh: all the data lives in the lab's Supabase database.
 
+## Take over the code (GitHub)
+
+1. Sign in to GitHub and open https://github.com/new/import
+2. Paste `https://github.com/kavyahj04/stackoverflow-cybersecurity-rag` as the source, choose a name, and start the import.
+
+The copy is fully yours and independent of the original, with the complete history. Use it in the Render and Vercel steps below. (The Fork button on the repository page also works; a fork stays linked to the original.)
+
 ## Take over the API (Render)
 
-1. Sign in at https://render.com with GitHub, after the repository is yours.
-2. New > Web Service > choose the repository.
+1. Sign in at https://render.com with GitHub.
+2. New > Web Service > choose your copy of the repository.
 3. Settings:
    - Language: Docker (the `Dockerfile` in the repository is used)
    - Region: Virginia (the database is in us-east-1)
@@ -49,7 +58,7 @@ If the log shows `EADDRNOTALLOWED`, the database is refusing the server's addres
 ## Take over the web page (Vercel)
 
 1. Sign in at https://vercel.com with GitHub. The free plan is enough.
-2. Add New > Project > import the repository.
+2. Add New > Project > import your copy of the repository.
 3. Root Directory: `frontend`
 4. Environment variable: `VITE_API_URL` = the Render address, for example `https://secqa-api.onrender.com`, with no `/` at the end.
 5. Deploy, then put the page's address into `CORS_ORIGINS` on Render and redeploy the API.
